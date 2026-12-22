@@ -49,7 +49,8 @@
             <% include=partials/invoice-totals.part %>
         </table>
         <input type="hidden" name="rowCount" value="<%rowCount%>">
-        <label><%t.invoice.note%><textarea name="note" rows="2"><%note%></textarea></label>
+        <label><%t.invoice.note%><textarea name="note" id="note" rows="2"><%note%></textarea></label>
+        <swe:condition source="recentNotesAny"><label><%t.invoice.recentNotes.label%><select id="recentNotes" autocomplete="off"><option value=""><%t.invoice.recentNotes.choose%></option><swe:iterator source="recentNotes"><option data-note="<%current.note%>"><%current.text%></option></swe:iterator></select></label></swe:condition>
         <swe:condition source="issued">
         <div class="issued">
             <h2><%t.invoice.issued.title%></h2>
@@ -112,6 +113,21 @@
             if (invDateInput.form) {
                 invDateInput.form.addEventListener('submit', updateDueDate);
             }
+        }
+
+        // Picking an earlier message fills it in; the empty choice brings back what was typed.
+        var note = document.getElementById('note');
+        var recent = document.getElementById('recentNotes');
+        if (note && recent) {
+            var typed = note.value;
+            note.addEventListener('input', function() {
+                typed = note.value;
+                recent.selectedIndex = 0;
+            });
+            recent.addEventListener('change', function() {
+                var picked = recent.options[recent.selectedIndex].dataset.note;
+                note.value = picked === undefined ? typed : picked;
+            });
         }
 
         var chk = document.getElementById('isHourly');

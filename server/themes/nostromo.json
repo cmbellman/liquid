@@ -301,6 +301,8 @@
     "invoice.poNumber": "PO#",
     "invoice.previewPdf": "Preview PDF",
     "invoice.print": "Print",
+    "invoice.recentNotes.choose": "Select from an earlier invoice …",
+    "invoice.recentNotes.label": "Previous messages",
     "invoice.registerPayment": "Register payment",
     "invoice.undoPayment.confirm": "Undo payment? The voucher will be voided with a reversal entry.",
     "invoice.undoPayment.hint": "Wrong date or amount? Undo the payment to void its voucher and return the claim to outstanding.",

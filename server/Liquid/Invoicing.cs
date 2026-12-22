@@ -136,6 +136,21 @@ namespace com.swecial.code {
             return invoice;
         }
 
+        /// <summary>
+        /// The company's latest invoices with a message, newest first and each message once (from the
+        /// latest invoice that has it), for picking a message again. Leaves out the invoice itself.
+        /// </summary>
+        public static List<SwecialObject> recentNotes(SwecialObject invoice, string companyId, int max) {
+            return Db.forCompany("invoice", companyId)
+                .Where(i => i.id != invoice.id && Db.str(i, "note").Trim().Length > 0)
+                .OrderByDescending(i => Db.str(i, "invoiceDate"), StringComparer.Ordinal)
+                .ThenByDescending(i => i.createdAt)
+                .GroupBy(i => Db.str(i, "note").Trim())
+                .Select(g => g.First())
+                .Take(max)
+                .ToList();
+        }
+
         public static int paymentTerms(SwecialObject company) {
             long days = Db.num(company, "paymentTerms");
             return days > 0 ? (int)days : 30;

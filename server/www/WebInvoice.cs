@@ -15,6 +15,9 @@ namespace com.swecial.web {
         /// <summary>Empty rows shown under the filled ones; more appear after saving.</summary>
         const int BlankRows = 3;
         const int MaxRows = 200;
+        /// <summary>Earlier messages to pick from, and how much of each the list shows.</summary>
+        const int RecentNotes = 8;
+        const int NotePreviewLength = 60;
 
         SwecialObject invoice;
 
@@ -263,6 +266,12 @@ namespace com.swecial.web {
                     ));
                 }
                 rows("customers", custRows);
+                rows("recentNotes", Invoicing.recentNotes(invoice, companyId, RecentNotes).Select(i => {
+                    long earlier = Db.num(i, "number");
+                    string note = Db.str(i, "note").Trim();
+                    return row(("note", h(note)),
+                        ("text", h((earlier > 0 ? earlier.ToString() : Tr("status.draft")) + " · " + notePreview(note))));
+                }));
                 int count = isPost ? rowCount() : lines.Count + BlankRows;
                 set("rowCount", count.ToString());
                 rows("lines", Enumerable.Range(0, count).Select(i => {
@@ -298,6 +307,12 @@ namespace com.swecial.web {
                 set("takeUpLabel", T("invoice.takeUp.label", invoiceYear));
                 set("takeUpChecked", isChecked(!isPost || form("incomeWhenPaid") == "1"));
             }
+        }
+
+        /// <summary>The start of a message on one line.</summary>
+        static string notePreview(string note) {
+            string line = string.Join(" ", note.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+            return line.Length <= NotePreviewLength ? line : line.Substring(0, NotePreviewLength).TrimEnd() + "…";
         }
 
         string voucherLink(string key) {
