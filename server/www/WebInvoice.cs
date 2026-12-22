@@ -43,6 +43,11 @@ namespace com.swecial.web {
                     redirect(here() + "&ok=unpaid");
                     return;
                 }
+                if (action == "restyle") {
+                    Invoicing.restyle(invoice, account.id, theme?.id);
+                    redirect(here() + "&ok=restyled");
+                    return;
+                }
                 Invoicing.requireDraft(invoice);
                 if (action == "delete") {
                     invoice.delete();
@@ -218,6 +223,14 @@ namespace com.swecial.web {
             val("customerName", Db.str(invoice, "customerName"));
             val("paidDate", Db.str(invoice, "paidDate"));
             val("paidDateInput", isPost ? form("paidDate") : Dates.today());
+            // The design: what a draft will get when sent, or what a sent invoice keeps
+            var current = Invoicing.currentDesign(company, theme?.id);
+            var kept = Invoicing.sentDesign(invoice);
+            set("design", designText(draft ? current : kept));
+            set("hasDesign", draft || kept.style.Length > 0);
+            bool mayRestyle = Invoicing.mayRestyle(invoice, company, theme?.id);
+            set("mayRestyle", mayRestyle);
+            set("restyleHint", mayRestyle ? T("invoice.restyle.hint", designText(current)) : "");
             string documentId = Db.linkedId(invoice, "documentFile");
             set("hasDocument", documentId.Length > 0);
             // VAT for customers abroad: reverse charge (EU business) or export
@@ -307,6 +320,12 @@ namespace com.swecial.web {
                 set("takeUpLabel", T("invoice.takeUp.label", invoiceYear));
                 set("takeUpChecked", isChecked(!isPost || form("incomeWhenPaid") == "1"));
             }
+        }
+
+        /// <summary>A design as "layout · colour · theme", encoded.</summary>
+        string designText((string style, string accent, string theme) design) {
+            if (design.style.Length == 0) return "";
+            return T("settings.invoiceStyle." + design.style) + " · " + T("settings.invoiceAccent." + design.accent) + " · " + h(Themes.get(design.theme).name);
         }
 
         /// <summary>The start of a message on one line.</summary>

@@ -308,9 +308,7 @@ namespace com.swecial.code {
 
                 // The invoice keeps the look and the details it was sent with (see snapshot).
                 string userTheme = Db.user(userId)?.get<string>("liquidTheme");
-                invoice.set("invoiceStyle", Settings.invoiceStyle(company));
-                invoice.set("invoiceAccent", Settings.invoiceAccent(company));
-                invoice.set("invoiceTheme", (!string.IsNullOrEmpty(themeId) ? themeId : !string.IsNullOrEmpty(userTheme) ? userTheme : "boring").ToLowerInvariant());
+                setDesign(invoice, currentDesign(company, !string.IsNullOrEmpty(themeId) ? themeId : userTheme));
                 invoice.set("companySnapshotJson", snapshot(company, CompanySnapshotKeys));
                 invoice.set("customerSnapshotJson", snapshot(customer, CustomerSnapshotKeys));
 
@@ -321,6 +319,59 @@ namespace com.swecial.code {
                 Db.commit(invoice);
 
                 saveInvoicePdf(invoice, company, customer, rows, t);
+            }
+        }
+
+        /// <summary>The design an invoice sent now would get: the company's layout and accent, and the user's theme.</summary>
+        public static (string style, string accent, string theme) currentDesign(SwecialObject company, string themeId) {
+            return (Settings.invoiceStyle(company), Settings.invoiceAccent(company), (string.IsNullOrEmpty(themeId) ? "boring" : themeId).ToLowerInvariant());
+        }
+
+        /// <summary>The design kept on a sent invoice; empty on invoices sent before Liquid kept it.</summary>
+        public static (string style, string accent, string theme) sentDesign(SwecialObject invoice) {
+            return (Db.str(invoice, "invoiceStyle"), Db.str(invoice, "invoiceAccent"), Db.str(invoice, "invoiceTheme"));
+        }
+
+        static void setDesign(SwecialObject invoice, (string style, string accent, string theme) design) {
+            invoice.set("invoiceStyle", design.style);
+            invoice.set("invoiceAccent", design.accent);
+            invoice.set("invoiceTheme", design.theme);
+        }
+
+        /// <summary>Whether restyle would change anything: a sent, unpaid invoice that keeps another design.</summary>
+        public static bool mayRestyle(SwecialObject invoice, SwecialObject company, string themeId) {
+            var sent = sentDesign(invoice);
+            return Db.str(invoice, "status") == Sent && sent.style.Length > 0 && sent != currentDesign(company, themeId);
+        }
+
+        /// <summary>
+        /// Gives a sent, unpaid invoice the current design and saves a new PDF. Only the look changes:
+        /// number, amounts and the kept company and customer details stay. The PDF it replaces is kept
+        /// (pdfHistoryJson: file, when and by whom) and the change is logged.
+        /// </summary>
+        public static void restyle(SwecialObject invoice, string userId, string themeId) {
+            lock (Db.Sync) {
+                if (Db.str(invoice, "status") != Sent) throw new LiquidException("Bara en skickad, obetald faktura kan få ny design.", "ONLY AN ISSUED, UNPAID INVOICE CAN BE RESTYLED.");
+                var company = Db.company(invoice);
+                if (!mayRestyle(invoice, company, themeId)) return;
+                var before = sentDesign(invoice);
+                var after = currentDesign(company, themeId);
+                string previous = Db.linkedId(invoice, "pdfFile");
+                if (previous.Length > 0) {
+                    string json = Db.str(invoice, "pdfHistoryJson");
+                    var history = json.Length == 0 ? new List<Expenses.ReplacedReceipt>() : JsonConvert.DeserializeObject<List<Expenses.ReplacedReceipt>>(json);
+                    history.Add(new Expenses.ReplacedReceipt { fileId = previous, replacedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), replacedBy = userId ?? "" });
+                    invoice.set("pdfHistoryJson", JsonConvert.SerializeObject(history));
+                    // Without a saved PDF it is made from the kept details, so the old look can't come back
+                    Db.unlink(invoice, "pdfFile");
+                }
+                setDesign(invoice, after);
+                Db.commit(invoice);
+                Audit.log(Db.companyId(invoice), userId, "invoice", "Faktura " + Db.num(invoice, "number") + " fick ny design: "
+                    + string.Join(", ", before.style, before.accent, before.theme) + " → " + string.Join(", ", after.style, after.accent, after.theme)
+                    + (previous.Length > 0 ? "; den tidigare PDF:en finns kvar" : ""));
+                var lines = rows(invoice);
+                saveInvoicePdf(invoice, company, Db.linked(invoice, "customer", "customer"), lines, totals(lines));
             }
         }
 

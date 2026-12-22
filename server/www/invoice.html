@@ -72,6 +72,7 @@
         </div>
         </else>
         </swe:condition>
+        <p class="hint"><%t.invoice.design%>: <b><%design%></b> · <a href="/liquid/company.html" target="_blank"><%t.invoice.changeDesign%></a></p>
         <p class="hint"><%sendHint%></p>
     </form>
     <script>
@@ -205,6 +206,7 @@
         <swe:condition source="hasPoNumber"><dt><%poLabel%></dt><dd><%poNumber%></dd></swe:condition>
         <swe:condition source="paid"><dt><%t.status.paid%></dt><dd><%paidDate%></dd></swe:condition>
         <swe:condition source="foreignVat"><dt><%t.invoice.supply.label%></dt><dd><%supplyText%></dd></swe:condition>
+        <swe:condition source="hasDesign"><dt><%t.invoice.design%></dt><dd><%design%></dd></swe:condition>
         <dt><%t.invoice.bookkeeping%></dt><dd><%bookkeeping%></dd>
     </dl>
     <table class="rows">
@@ -222,6 +224,13 @@
         <button type="submit" name="action" value="paid"><%t.invoice.registerPayment%></button>
     </form>
     <p class="hint"><%paymentHint%></p>
+    </swe:condition>
+    <swe:condition source="mayRestyle">
+    <form method="post" class="inline">
+        <input type="hidden" name="id" value="<%id%>">
+        <button type="submit" name="action" value="restyle" class="secondary"><%t.invoice.restyle.label%></button>
+    </form>
+    <p class="hint"><%restyleHint%></p>
     </swe:condition>
     <swe:condition source="isPaid">
     <form method="post" class="inline">
